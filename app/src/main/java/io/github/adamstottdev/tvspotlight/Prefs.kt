@@ -1,0 +1,19 @@
+package io.github.adamstottdev.tvspotlight
+
+import android.content.Context
+import androidx.preference.PreferenceManager
+
+/** Settings the user changes in the settings screen. */
+class Prefs(context: Context) {
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+
+    val tmdbKey: String get() = prefs.getString(KEY_TMDB, "").orEmpty().trim()
+    val region: String get() = prefs.getString(KEY_REGION, "GB").orEmpty().trim().uppercase().ifEmpty { "GB" }
+    val listenOnOpen: Boolean get() = prefs.getBoolean(KEY_LISTEN, true)
+
+    companion object {
+        const val KEY_TMDB = "tmdb_key"
+        const val KEY_REGION = "region"
+        const val KEY_LISTEN = "listen_on_open"
+    }
+}

@@ -1,0 +1,361 @@
+package io.github.adamstottdev.tvspotlight.search
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import io.github.adamstottdev.tvspotlight.Prefs
+import io.github.adamstottdev.tvspotlight.R
+import io.github.adamstottdev.tvspotlight.apps.AppIndex
+import io.github.adamstottdev.tvspotlight.apps.InstalledApp
+import io.github.adamstottdev.tvspotlight.launch.TitleLauncher
+import io.github.adamstottdev.tvspotlight.settings.SettingsActivity
+import io.github.adamstottdev.tvspotlight.tmdb.Providers
+import io.github.adamstottdev.tvspotlight.tmdb.TmdbClient
+import io.github.adamstottdev.tvspotlight.tmdb.TmdbException
+import io.github.adamstottdev.tvspotlight.tmdb.Title
+import io.github.adamstottdev.updater.AppUpdater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * The popup: a search bar over whatever is on screen. It listens as soon as it opens,
+ * and the keyboard is there as a backup.
+ */
+class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
+
+    private lateinit var prefs: Prefs
+    private lateinit var apps: AppIndex
+    private lateinit var voice: VoiceInput
+    private lateinit var input: EditText
+    private lateinit var mic: ImageButton
+    private lateinit var status: TextView
+    private lateinit var list: RecyclerView
+    private lateinit var adapter: ResultsAdapter
+
+    private var searchJob: Job? = null
+    private var lastTitles: List<TitleResult>? = null
+    private var lastTitlesQuery = ""
+    private var titlesNote: Row.Note? = null
+    /** Set while voice fills the box, so it isn't treated as typing. */
+    private var settingFromVoice = false
+    /** Set while settings or the update screen is opened from here. */
+    private var openingOwnScreen = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_search)
+        prefs = Prefs(this)
+        apps = AppIndex(applicationContext)
+        voice = VoiceInput(this, this)
+
+        input = findViewById(R.id.query)
+        mic = findViewById(R.id.mic)
+        status = findViewById(R.id.status)
+        list = findViewById(R.id.results)
+
+        adapter = ResultsAdapter(ImageLoader(lifecycleScope), ::onRowClicked)
+        list.layoutManager = LinearLayoutManager(this)
+        list.adapter = adapter
+
+        findViewById<View>(R.id.scrim).setOnClickListener { finish() }
+        mic.setOnClickListener { if (voice.isListening) stopListening() else startListening() }
+        findViewById<ImageButton>(R.id.settings).setOnClickListener { openSettings() }
+
+        input.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                if (!settingFromVoice) {
+                    if (voice.isListening) stopListening()
+                    search(s?.toString().orEmpty(), immediate = false)
+                }
+            }
+
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                search(input.text.toString(), immediate = true)
+                hideKeyboard()
+                focusFirstResult()
+                true
+            } else false
+        }
+
+        // Load the app list in the background so the first search is instant.
+        lifecycleScope.launch(Dispatchers.IO) { apps.all() }
+
+        if (savedInstanceState == null) begin()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Opened again while already showing: start a fresh search.
+        setQuiet("")
+        adapter.rows = emptyList()
+        begin()
+    }
+
+    private fun begin() {
+        apps.refresh()
+        if (prefs.listenOnOpen) startListening() else showKeyboard()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        openingOwnScreen = false
+        isShowing = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        isShowing = false
+        voice.stop()
+        // A popup: once the user has gone to another app, it shouldn't come back on Back.
+        // Our own screens (settings, updates) return here instead.
+        if (!isChangingConfigurations && !openingOwnScreen) finish()
+    }
+
+    override fun onDestroy() {
+        voice.stop()
+        super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // The search key, or a long press on the mic, while open: listen again.
+        if (keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) {
+            startListening()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    // --- Voice -------------------------------------------------------------------------------
+
+    private fun startListening() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        if (!voice.isAvailable) {
+            status.text = getString(R.string.voice_unavailable)
+            showKeyboard()
+            return
+        }
+        hideKeyboard()
+        status.text = getString(R.string.starting_mic)
+        mic.isActivated = true
+        voice.start()
+    }
+
+    private fun stopListening() {
+        voice.stop()
+        mic.isActivated = false
+        status.text = ""
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MIC) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startListening()
+        } else {
+            status.text = getString(R.string.mic_denied)
+            showKeyboard()
+        }
+    }
+
+    override fun onListening() {
+        status.text = getString(R.string.listening)
+    }
+
+    override fun onPartial(text: String) {
+        setQuiet(text)
+        search(text, immediate = false, appsOnly = true)
+    }
+
+    override fun onFinal(text: String) {
+        mic.isActivated = false
+        status.text = ""
+        setQuiet(text)
+        search(text, immediate = true)
+        focusFirstResult()
+    }
+
+    override fun onStopped(message: String?) {
+        mic.isActivated = false
+        status.text = message ?: if (input.text.isEmpty()) getString(R.string.didnt_hear) else ""
+        if (input.text.isEmpty()) showKeyboard()
+    }
+
+    private fun setQuiet(text: String) {
+        settingFromVoice = true
+        input.setText(text)
+        input.setSelection(text.length)
+        settingFromVoice = false
+    }
+
+    // --- Searching ---------------------------------------------------------------------------
+
+    private fun search(query: String, immediate: Boolean, appsOnly: Boolean = false) {
+        searchJob?.cancel()
+        val q = query.trim()
+        if (q.isEmpty()) {
+            adapter.rows = emptyList()
+            return
+        }
+        // Apps are local, so show them straight away, keeping film results that still fit.
+        val keepTitles = lastTitles.takeIf { lastTitlesQuery.isNotEmpty() && q.startsWith(lastTitlesQuery, true) }
+        render(q, keepTitles)
+        if (appsOnly) return
+
+        searchJob = lifecycleScope.launch {
+            if (!immediate) delay(TYPING_PAUSE_MS)
+            val key = prefs.tmdbKey
+            if (key.isEmpty()) {
+                titlesNote = Row.Note(getString(R.string.need_tmdb_key), NoteAction.OPEN_SETTINGS)
+                render(q, null)
+                return@launch
+            }
+            titlesNote = null
+            val titles = try {
+                val found = TmdbClient(key, prefs.region).search(q)
+                withContext(Dispatchers.Default) { found.map(::withApps) }
+            } catch (e: TmdbException) {
+                titlesNote = Row.Note(e.message ?: "", NoteAction.OPEN_SETTINGS)
+                null
+            } catch (e: java.io.IOException) {
+                titlesNote = Row.Note(getString(R.string.tmdb_offline))
+                null
+            }
+            lastTitles = titles
+            lastTitlesQuery = q
+            render(q, titles)
+        }
+    }
+
+    private fun withApps(title: Title): TitleResult {
+        val installed = apps.all()
+        val onApps = title.providers.mapNotNull { p -> Providers.installedApp(p, installed)?.let { p to it } }
+            .distinctBy { it.second.packageName }
+        val elsewhere = title.providers.filter { p -> onApps.none { it.first.id == p.id } }
+        return TitleResult(title, onApps, elsewhere)
+    }
+
+    private fun render(query: String, titles: List<TitleResult>?) {
+        val notes = buildList {
+            titlesNote?.let(::add)
+            if (AppUpdater.availableUpdate(this@SearchActivity) != null) {
+                add(Row.Note(getString(R.string.update_available), NoteAction.INSTALL_UPDATE))
+            }
+        }
+        val rows = ResultsBuilder.build(apps.search(query), titles, notes)
+        adapter.rows = rows.ifEmpty { listOf(Row.Note(getString(R.string.no_results, query))) }
+    }
+
+    private fun focusFirstResult() {
+        val position = adapter.rows.indexOfFirst { it is Row.App || it is Row.Media }
+        if (position < 0) return
+        list.post {
+            list.scrollToPosition(position)
+            list.post { list.layoutManager?.findViewByPosition(position)?.requestFocus() }
+        }
+    }
+
+    // --- Opening results ---------------------------------------------------------------------
+
+    private fun onRowClicked(row: Row) {
+        when (row) {
+            is Row.App -> if (TitleLauncher.openApp(this, row.app)) finish()
+            is Row.Media -> openTitle(row.result)
+            is Row.Note -> when (row.action) {
+                NoteAction.OPEN_SETTINGS -> openSettings()
+                NoteAction.INSTALL_UPDATE -> {
+                    isShowing = false
+                    openingOwnScreen = true
+                    if (!AppUpdater.showIfAvailable(this)) AppUpdater.checkNow(this)
+                }
+                null -> Unit
+            }
+            is Row.Header -> Unit
+        }
+    }
+
+    private fun openSettings() {
+        openingOwnScreen = true
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    private fun openTitle(result: TitleResult) {
+        val choices = result.onYourApps
+        when {
+            choices.isEmpty() -> {
+                val where = result.elsewhere.take(3).joinToString(", ") { it.name }
+                val msg = if (where.isEmpty()) getString(R.string.not_streaming, result.title.name)
+                else getString(R.string.not_on_your_apps, result.title.name, where)
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+            choices.size == 1 -> openIn(result, choices[0].second)
+            else -> AlertDialog.Builder(this)
+                .setTitle(getString(R.string.watch_in, result.title.name))
+                .setItems(choices.map { it.second.label }.toTypedArray()) { _, which ->
+                    openIn(result, choices[which].second)
+                }
+                .show()
+        }
+    }
+
+    private fun openIn(result: TitleResult, app: InstalledApp) {
+        when (TitleLauncher.open(this, app, result.title.name)) {
+            TitleLauncher.Result.SEARCH_LINK, TitleLauncher.Result.SEARCH_INTENT -> finish()
+            TitleLauncher.Result.APP_HOME -> {
+                Toast.makeText(this, getString(R.string.search_in_app, result.title.name, app.label), Toast.LENGTH_LONG).show()
+                finish()
+            }
+            TitleLauncher.Result.FAILED ->
+                Toast.makeText(this, getString(R.string.couldnt_open, app.label), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // --- Keyboard ----------------------------------------------------------------------------
+
+    private fun showKeyboard() {
+        input.requestFocus()
+        input.post {
+            getSystemService(InputMethodManager::class.java)?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(input.windowToken, 0)
+    }
+
+    companion object {
+        private const val REQ_MIC = 1
+        private const val TYPING_PAUSE_MS = 400L
+
+        /** True while the popup is on screen, so update prompts wait. */
+        @Volatile
+        var isShowing = false
+            private set
+    }
+}

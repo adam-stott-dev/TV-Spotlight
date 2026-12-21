@@ -1,0 +1,13 @@
+# Never commit signing keys or local config
+*.jks
+*.keystore
+local.properties
+
+# Android / Gradle
+.gradle/
+build/
+.idea/
+*.iml
+.kotlin/
+.DS_Store
+*.apk
