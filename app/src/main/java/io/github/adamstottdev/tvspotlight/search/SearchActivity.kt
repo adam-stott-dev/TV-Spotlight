@@ -313,7 +313,11 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                     openingOwnScreen = true
                     if (!AssistantRole.openPicker(this)) {
                         openingOwnScreen = false
-                        Toast.makeText(this, R.string.assistant_picker_missing, Toast.LENGTH_LONG).show()
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.assistant_adb_title)
+                            .setMessage(getString(R.string.assistant_adb_message, AssistantRole.ADB_COMMAND))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
                     }
                 }
                 NoteAction.HIDE_ASSISTANT_TIP -> {

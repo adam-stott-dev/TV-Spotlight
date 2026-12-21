@@ -24,22 +24,24 @@ object AssistantRole {
         return assistant.startsWith(context.packageName + "/")
     }
 
-    /** Opens the "Default digital assistant app" screen. False if this TV has none. */
-    fun openPicker(context: Context): Boolean {
-        val intents = listOf(
+    /**
+     * Opens the "Default digital assistant app" screen. Android only lets system apps open it,
+     * and the general "Default apps" list crashes on TVs without voice input settings, so on most
+     * TVs this returns false and the user needs [adbCommand].
+     */
+    fun openPicker(context: Context): Boolean = try {
+        context.startActivity(
             Intent("android.intent.action.MANAGE_DEFAULT_APP")
-                .putExtra("android.intent.extra.ROLE_NAME", "android.app.role.ASSISTANT"),
-            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+                .putExtra("android.intent.extra.ROLE_NAME", "android.app.role.ASSISTANT")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        for (intent in intents) {
-            try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return true
-            } catch (e: Exception) {
-                // Try the next one.
-            }
-        }
-        return false
+        true
+    } catch (e: Exception) {
+        false
     }
+
+    /** Opens the picker from a computer, where adb is allowed to. */
+    const val ADB_COMMAND =
+        "adb shell am start -a android.intent.action.MANAGE_DEFAULT_APP " +
+            "--es android.intent.extra.ROLE_NAME android.app.role.ASSISTANT"
 }
