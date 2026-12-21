@@ -308,18 +308,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                     openingOwnScreen = true
                     if (!AppUpdater.showIfAvailable(this)) AppUpdater.checkNow(this)
                 }
-                NoteAction.SET_ASSISTANT -> {
-                    stopListening()
-                    openingOwnScreen = true
-                    if (!AssistantRole.openPicker(this)) {
-                        openingOwnScreen = false
-                        AlertDialog.Builder(this)
-                            .setTitle(R.string.assistant_adb_title)
-                            .setMessage(getString(R.string.assistant_adb_message, AssistantRole.ADB_COMMAND))
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
-                    }
-                }
+                NoteAction.SET_ASSISTANT -> openAssistantPicker()
                 NoteAction.HIDE_ASSISTANT_TIP -> {
                     prefs.hideAssistantTip = true
                     adapter.rows = startRows()
@@ -328,6 +317,28 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                 null -> Unit
             }
             is Row.Header -> Unit
+        }
+    }
+
+    private fun openAssistantPicker() {
+        stopListening()
+        openingOwnScreen = true
+        if (AssistantRole.openPicker(this)) return
+        // Android only lets the system open it, so ask the TV's own adb to.
+        status.text = getString(R.string.assistant_opening)
+        lifecycleScope.launch {
+            val error = AssistantRole.openPickerWithAdb(this@SearchActivity)
+            if (error == null) {
+                status.text = ""
+                return@launch
+            }
+            openingOwnScreen = false
+            status.text = ""
+            AlertDialog.Builder(this@SearchActivity)
+                .setTitle(R.string.assistant_adb_title)
+                .setMessage(getString(R.string.assistant_adb_message, error, AssistantRole.ADB_COMMAND))
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
     }
 

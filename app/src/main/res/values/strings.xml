@@ -13,8 +13,9 @@
 
     <string name="assistant_tip">Open TV Spotlight with the remote\'s mic button: select here, then choose TV Spotlight as the default assistant. The mic button will no longer open Google Assistant.</string>
     <string name="assistant_tip_hide">Don\'t show this again</string>
-    <string name="assistant_adb_title">Choose the assistant from a computer</string>
-    <string name="assistant_adb_message">Android TV only lets the system open this setting. From a computer connected with adb, run:\n\n%1$s\n\nthen choose TV Spotlight on the TV.</string>
+    <string name="assistant_opening">Opening the assistant setting. If the TV asks to allow debugging, choose Always allow.</string>
+    <string name="assistant_adb_title">Couldn\'t open the assistant setting</string>
+    <string name="assistant_adb_message">TV Spotlight opens it through the TV\'s network debugging, which needs to be on in Developer options, and its prompt allowed.\n\n(%1$s)\n\nOr from a computer, run:\n%2$s</string>
 
     <string name="open_app">App</string>
     <string name="no_results">Nothing found for \"%1$s\"</string>

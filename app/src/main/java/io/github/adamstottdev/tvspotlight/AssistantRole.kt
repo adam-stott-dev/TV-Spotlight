@@ -40,8 +40,18 @@ object AssistantRole {
         false
     }
 
-    /** Opens the picker from a computer, where adb is allowed to. */
-    const val ADB_COMMAND =
-        "adb shell am start -a android.intent.action.MANAGE_DEFAULT_APP " +
+    /** Opens the picker as the adb shell, which is allowed to. */
+    const val SHELL_COMMAND =
+        "am start -a android.intent.action.MANAGE_DEFAULT_APP " +
             "--es android.intent.extra.ROLE_NAME android.app.role.ASSISTANT"
+
+    /** The same, from a computer. */
+    const val ADB_COMMAND = "adb shell $SHELL_COMMAND"
+
+    /** Opens the picker through the TV's own adb. Returns null on success, or why it failed. */
+    suspend fun openPickerWithAdb(context: Context): String? =
+        when (val r = SelfAdb.shell(context, SHELL_COMMAND)) {
+            is SelfAdb.Result.Ok -> if (r.output.contains("Error", ignoreCase = true)) r.output.trim() else null
+            is SelfAdb.Result.Failed -> r.reason
+        }
 }

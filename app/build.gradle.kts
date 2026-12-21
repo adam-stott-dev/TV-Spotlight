@@ -66,6 +66,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.github.adam-stott-dev:android-app-auto-update:1.1.1")
+    // Talks to the TV's own adb (network debugging) to open settings Android hides from apps.
+    implementation("dev.mobile:dadb:2.0.0")
 
     testImplementation("junit:junit:4.13.2")
 }
