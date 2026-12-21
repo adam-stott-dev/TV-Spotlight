@@ -244,7 +244,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         }
         // Apps are local, so show them straight away, keeping film results that still fit.
         val keepTitles = lastTitles.takeIf { lastTitlesQuery.isNotEmpty() && q.startsWith(lastTitlesQuery, true) }
-        val lookUpTitles = !appsOnly && BuildConfig.FILMS_AND_TV && prefs.tmdbKey.isNotEmpty()
+        // Also while words are still being heard: the full search runs once they are.
+        val lookUpTitles = BuildConfig.FILMS_AND_TV && prefs.tmdbKey.isNotEmpty()
         // Show a spinner, not "nothing found", until films and TV come back.
         loadingTitles = lookUpTitles && keepTitles == null
         render(q, keepTitles)
