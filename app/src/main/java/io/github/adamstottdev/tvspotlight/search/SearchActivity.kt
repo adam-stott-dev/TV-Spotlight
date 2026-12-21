@@ -32,6 +32,8 @@ import io.github.adamstottdev.tvspotlight.tmdb.Providers
 import io.github.adamstottdev.tvspotlight.tmdb.TmdbClient
 import io.github.adamstottdev.tvspotlight.tmdb.TmdbException
 import io.github.adamstottdev.tvspotlight.tmdb.Title
+import io.github.adamstottdev.tvspotlight.watch.WatchApp
+import io.github.adamstottdev.tvspotlight.watch.WatchAppStore
 import io.github.adamstottdev.updater.AppUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,7 +77,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         status = findViewById(R.id.status)
         list = findViewById(R.id.results)
 
-        adapter = ResultsAdapter(ImageLoader(lifecycleScope), ::onRowClicked)
+        adapter = ResultsAdapter(ImageLoader(lifecycleScope), ::onRowClicked, ::onRowLongClicked)
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
 
@@ -254,7 +256,10 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
             titlesNote = null
             val titles = try {
                 val found = TmdbClient(key, prefs.region).search(q)
-                withContext(Dispatchers.Default) { found.map(::withApps) }
+                withContext(Dispatchers.Default) {
+                    val watchApps = WatchAppStore(this@SearchActivity).load(apps.all())
+                    found.map { withApps(it, watchApps) }
+                }
             } catch (e: TmdbException) {
                 titlesNote = Row.Note(e.message ?: "", NoteAction.OPEN_SETTINGS)
                 null
@@ -268,12 +273,23 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         }
     }
 
-    private fun withApps(title: Title): TitleResult {
+    private fun withApps(title: Title, watchApps: List<WatchApp>): TitleResult {
         val installed = apps.all()
-        val onApps = title.providers.mapNotNull { p -> Providers.installedApp(p, installed)?.let { p to it } }
-            .distinctBy { it.second.packageName }
-        val elsewhere = title.providers.filter { p -> onApps.none { it.first.id == p.id } }
-        return TitleResult(title, onApps, elsewhere)
+        val byPackage = installed.associateBy { it.packageName }
+        // Which installed app each service TMDB lists is in.
+        val serviceApps = title.providers.mapNotNull { p -> Providers.installedApp(p, installed)?.let { it.packageName to p } }
+        val options = watchApps.filter { it.enabled }.mapNotNull { w ->
+            val app = byPackage[w.packageName] ?: return@mapNotNull null
+            val provider = serviceApps.firstOrNull { it.first == w.packageName }?.second
+            when {
+                provider != null -> WatchOption(app, w, provider)
+                w.hasEverything -> WatchOption(app, w, null)
+                else -> null
+            }
+        }
+        // Services that have it but aren't among the user's enabled apps.
+        val elsewhere = title.providers.filter { p -> options.none { it.provider?.id == p.id } }
+        return TitleResult(title, options, elsewhere)
     }
 
     private fun render(query: String, titles: List<TitleResult>?) {
@@ -348,28 +364,43 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         startActivity(Intent(this, SettingsActivity::class.java))
     }
 
+    /** Select: open in the user's top app that has it. */
     private fun openTitle(result: TitleResult) {
+        val best = result.onYourApps.firstOrNull()
+        if (best == null) {
+            val where = result.elsewhere.take(3).joinToString(", ") { it.name }
+            val msg = if (where.isEmpty()) getString(R.string.not_streaming, result.title.name)
+            else getString(R.string.not_on_your_apps, result.title.name, where)
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            return
+        }
+        openIn(result, best)
+    }
+
+    /** Hold Select: choose which app. */
+    private fun chooseApp(result: TitleResult) {
         val choices = result.onYourApps
-        when {
-            choices.isEmpty() -> {
-                val where = result.elsewhere.take(3).joinToString(", ") { it.name }
-                val msg = if (where.isEmpty()) getString(R.string.not_streaming, result.title.name)
-                else getString(R.string.not_on_your_apps, result.title.name, where)
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-            }
-            choices.size == 1 -> openIn(result, choices[0].second)
-            else -> AlertDialog.Builder(this)
-                .setTitle(getString(R.string.watch_in, result.title.name))
-                .setItems(choices.map { it.second.label }.toTypedArray()) { _, which ->
-                    openIn(result, choices[which].second)
-                }
-                .show()
+        if (choices.size < 2) {
+            openTitle(result)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.watch_in, result.title.name))
+            .setItems(choices.map { it.app.label }.toTypedArray()) { _, which -> openIn(result, choices[which]) }
+            .show()
+    }
+
+    private fun onRowLongClicked(row: Row) {
+        when (row) {
+            is Row.Media -> chooseApp(row.result)
+            else -> onRowClicked(row)
         }
     }
 
-    private fun openIn(result: TitleResult, app: InstalledApp) {
-        when (TitleLauncher.open(this, app, result.title.name)) {
-            TitleLauncher.Result.SEARCH_LINK, TitleLauncher.Result.SEARCH_INTENT -> finish()
+    private fun openIn(result: TitleResult, option: WatchOption) {
+        val app = option.app
+        when (TitleLauncher.open(this, app, result.title, option.settings.link)) {
+            TitleLauncher.Result.TITLE_LINK, TitleLauncher.Result.SEARCH_LINK, TitleLauncher.Result.SEARCH_INTENT -> finish()
             TitleLauncher.Result.APP_HOME -> {
                 Toast.makeText(this, getString(R.string.search_in_app, result.title.name, app.label), Toast.LENGTH_LONG).show()
                 finish()

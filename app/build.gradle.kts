@@ -3,8 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+import java.util.Properties
+
 // Version comes from CI (run number) so every release on main updates in place.
 val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
+
+// TMDB key: from the TMDB_KEY environment variable (CI secret) or tmdb.key in local.properties.
+// Never committed. The app copies it into its settings, where it can be changed.
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val tmdbKey = (System.getenv("TMDB_KEY") ?: localProps.getProperty("tmdb.key") ?: "").trim()
 
 android {
     namespace = "io.github.adamstottdev.tvspotlight"
@@ -17,8 +26,8 @@ android {
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
 
-        // Films and TV (TMDB) stay off while the app search and design are built.
-        buildConfigField("boolean", "FILMS_AND_TV", "false")
+        buildConfigField("boolean", "FILMS_AND_TV", "true")
+        buildConfigField("String", "TMDB_KEY", "\"$tmdbKey\"")
     }
 
     signingConfigs {

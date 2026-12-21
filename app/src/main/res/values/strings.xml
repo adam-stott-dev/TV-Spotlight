@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TV Spotlight</string>
-    <string name="search_hint">Search apps</string>
+    <string name="search_hint">Search apps, films and TV</string>
     <string name="mic">Voice search</string>
     <string name="settings_title">TV Spotlight settings</string>
 
@@ -38,6 +38,26 @@
     <string name="tmdb_key_set">Set</string>
     <string name="region">Country for streaming</string>
     <string name="region_help">Two-letter country code, such as GB or US.</string>
+
+    <string name="watch_apps">Streaming apps</string>
+    <string name="watch_apps_summary">Choose which apps films and TV open in, and their order</string>
+    <string name="watch_apps_help">A title opens in the highest app on this list that has it. Hold Select on a title to pick another app. Select an app below to change it.</string>
+    <string name="watch_turn_off">Turn off</string>
+    <string name="watch_turn_on">Turn on</string>
+    <string name="watch_move_up">Move up</string>
+    <string name="watch_move_down">Move down</string>
+    <string name="watch_move_top">Move to the top</string>
+    <string name="watch_everything_on">Has every title (like Nuvio)</string>
+    <string name="watch_everything_off">Only titles TMDB lists for it</string>
+    <string name="watch_set_link">Link for opening a title</string>
+    <string name="watch_link_help">Placeholders: {tmdb_id}, {tmdb_type} (movie or tv), {type} (movie or series), {title}, {year}. Leave empty to open the app\'s search.</string>
+    <string name="watch_remove">Remove from the list</string>
+    <string name="watch_add">Add an app</string>
+    <string name="watch_reset">Reset the list</string>
+    <string name="watch_reset_confirm">Go back to the starting list of apps?</string>
+    <string name="watch_off">Off</string>
+    <string name="watch_everything">Every title</string>
+    <string name="watch_has_link">Opens the title directly</string>
 
     <string name="category_updates">Updates</string>
     <string name="auto_update">Check for updates automatically</string>

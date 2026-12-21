@@ -98,5 +98,10 @@
             android:name=".settings.SettingsActivity"
             android:exported="false"
             android:label="@string/settings_title" />
+
+        <activity
+            android:name=".settings.WatchAppsActivity"
+            android:exported="false"
+            android:label="@string/watch_apps" />
     </application>
 </manifest>

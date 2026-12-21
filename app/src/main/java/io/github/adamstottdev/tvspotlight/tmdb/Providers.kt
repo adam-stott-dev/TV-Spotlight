@@ -12,13 +12,13 @@ object Providers {
     private val packagesById: Map<Int, List<String>> = mapOf(
         8 to listOf("com.netflix.ninja"),                                          // Netflix
         1796 to listOf("com.netflix.ninja"),                                       // Netflix basic with ads
-        9 to listOf("com.amazon.amazonvideo.livingroom"),                          // Prime Video
-        119 to listOf("com.amazon.amazonvideo.livingroom"),                        // Amazon Prime Video
+        9 to listOf("com.amazon.amazonvideo.livingroom", "com.amazon.amazonvideo.livingroom.nvidia"), // Prime Video
+        119 to listOf("com.amazon.amazonvideo.livingroom", "com.amazon.amazonvideo.livingroom.nvidia"), // Amazon Prime Video
         2100 to listOf("com.amazon.amazonvideo.livingroom"),                       // Prime Video with ads
         337 to listOf("com.disney.disneyplus"),                                    // Disney+
         350 to listOf("com.apple.atve.androidtv.appletv"),                         // Apple TV+
         2 to listOf("com.apple.atve.androidtv.appletv"),                           // Apple TV store
-        38 to listOf("uk.co.bbc.iplayer"),                                         // BBC iPlayer
+        38 to listOf("uk.co.bbc.iplayer", "com.nvidia.bbciplayer"),                // BBC iPlayer
         39 to listOf("com.nowtv.androidtv", "com.bskyb.nowtv"),                    // NOW
         591 to listOf("com.nowtv.androidtv", "com.bskyb.nowtv"),                   // NOW cinema
         531 to listOf("com.cbs.ca", "com.cbs.ott"),                                // Paramount+

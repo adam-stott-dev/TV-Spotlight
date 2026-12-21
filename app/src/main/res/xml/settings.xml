@@ -8,6 +8,11 @@
             app:title="@string/listen_on_open"
             app:summary="@string/listen_on_open_summary" />
 
+        <Preference
+            app:key="watch_apps"
+            app:title="@string/watch_apps"
+            app:summary="@string/watch_apps_summary" />
+
         <EditTextPreference
             app:key="tmdb_key"
             app:title="@string/tmdb_key"

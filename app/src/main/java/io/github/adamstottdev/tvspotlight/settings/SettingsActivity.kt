@@ -35,6 +35,11 @@ class SettingsActivity : AppCompatActivity() {
             if (!BuildConfig.FILMS_AND_TV) {
                 findPreference<Preference>(Prefs.KEY_TMDB)?.isVisible = false
                 findPreference<Preference>(Prefs.KEY_REGION)?.isVisible = false
+                findPreference<Preference>("watch_apps")?.isVisible = false
+            }
+            findPreference<Preference>("watch_apps")?.setOnPreferenceClickListener {
+                startActivity(android.content.Intent(requireContext(), WatchAppsActivity::class.java))
+                true
             }
 
             findPreference<EditTextPreference>(Prefs.KEY_TMDB)?.summaryProvider =

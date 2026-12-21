@@ -6,24 +6,43 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import io.github.adamstottdev.tvspotlight.apps.InstalledApp
+import io.github.adamstottdev.tvspotlight.tmdb.MediaType
+import io.github.adamstottdev.tvspotlight.tmdb.Title
 
 /**
  * Opens a film or show in a streaming app, as close to the title as the app allows:
- * 1. the app's own search page for the title, through a web link it handles,
- * 2. Android's standard search intent, which some TV apps accept,
- * 3. the app's home screen.
- *
- * Exact-title links need each service's own id, which TMDB doesn't give, so they come later.
+ * 1. the app's link for the title, where the user's settings have one (Nuvio: TMDB links),
+ * 2. the app's own search page for the title, through a web link it handles,
+ * 3. Android's standard search intent, which some TV apps accept,
+ * 4. the app's home screen.
  */
 object TitleLauncher {
 
-    enum class Result { SEARCH_LINK, SEARCH_INTENT, APP_HOME, FAILED }
+    enum class Result { TITLE_LINK, SEARCH_LINK, SEARCH_INTENT, APP_HOME, FAILED }
 
     /** Search pages per app. Untested on every device: each falls through if the app ignores it. */
     private val searchLinks = mapOf(
         "com.netflix.ninja" to "https://www.netflix.com/search?q=%s",
         "com.google.android.youtube.tv" to "https://www.youtube.com/results?search_query=%s",
     )
+
+    /** Opens [title] in [app], through [link] (see WatchApp.link) when there is one. */
+    fun open(context: Context, app: InstalledApp, title: Title, link: String): Result {
+        if (link.isNotBlank()) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(expand(link, title)))
+                .setPackage(app.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (start(context, intent)) return Result.TITLE_LINK
+        }
+        return open(context, app, title.name)
+    }
+
+    fun expand(link: String, title: Title): String = link
+        .replace("{tmdb_id}", title.id.toString())
+        .replace("{tmdb_type}", title.type.path)
+        .replace("{type}", if (title.type == MediaType.MOVIE) "movie" else "series")
+        .replace("{title}", Uri.encode(title.name))
+        .replace("{year}", title.year.orEmpty())
 
     fun open(context: Context, app: InstalledApp, title: String): Result {
         val pm = context.packageManager

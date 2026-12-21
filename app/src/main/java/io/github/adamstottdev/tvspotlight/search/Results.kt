@@ -4,11 +4,19 @@ import io.github.adamstottdev.tvspotlight.apps.InstalledApp
 import io.github.adamstottdev.tvspotlight.tmdb.Title
 import io.github.adamstottdev.tvspotlight.tmdb.WatchProvider
 
+/** One of the user's apps that can play a title. */
+data class WatchOption(
+    val app: InstalledApp,
+    val settings: io.github.adamstottdev.tvspotlight.watch.WatchApp,
+    /** The service TMDB lists, or null for an app that has every title. */
+    val provider: WatchProvider?,
+)
+
 /** A film or show, with the user's apps that have it. */
 data class TitleResult(
     val title: Title,
-    /** Installed apps that have it, best way to watch first. */
-    val onYourApps: List<Pair<WatchProvider, InstalledApp>>,
+    /** The user's enabled apps that have it, in their priority order. */
+    val onYourApps: List<WatchOption>,
     /** Services that have it but aren't installed. */
     val elsewhere: List<WatchProvider>,
 )

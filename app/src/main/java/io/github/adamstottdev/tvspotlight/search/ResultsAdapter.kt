@@ -13,6 +13,7 @@ import io.github.adamstottdev.tvspotlight.tmdb.WatchProvider
 class ResultsAdapter(
     private val images: ImageLoader,
     private val onClick: (Row) -> Unit,
+    private val onLongClick: (Row) -> Unit = {},
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     var rows: List<Row> = emptyList()
@@ -65,12 +66,16 @@ class ResultsAdapter(
     private fun clickable(v: View, row: Row) {
         v.isFocusable = true
         v.setOnClickListener { onClick(row) }
+        v.setOnLongClickListener { onLongClick(row); true }
     }
 
     private fun providerLine(r: TitleResult): String {
-        if (r.onYourApps.isNotEmpty()) {
-            val names = r.onYourApps.map { (p, app) -> app.label + suffix(p.kind) }.distinct()
-            return "On " + names.joinToString(", ")
+        val services = r.onYourApps.filter { it.provider != null }
+            .map { o -> o.app.label + suffix(o.provider!!.kind) }.distinct()
+        val anything = r.onYourApps.filter { it.provider == null }.map { it.app.label }
+        if (services.isNotEmpty() || anything.isNotEmpty()) {
+            val on = if (services.isNotEmpty()) "On " + services.joinToString(", ") else "Not streaming on your apps"
+            return if (anything.isEmpty()) on else on + "  ·  " + anything.joinToString(", ")
         }
         if (r.elsewhere.isNotEmpty()) {
             return "Not on your apps. On " + r.elsewhere.take(3).joinToString(", ") { it.name + suffix(it.kind) }

@@ -7,7 +7,16 @@ import androidx.preference.PreferenceManager
 class Prefs(context: Context) {
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
 
-    val tmdbKey: String get() = prefs.getString(KEY_TMDB, "").orEmpty().trim()
+    val tmdbKey: String
+        get() {
+            val saved = prefs.getString(KEY_TMDB, null)
+            if (saved == null && BuildConfig.TMDB_KEY.isNotEmpty()) {
+                // First run with a built-in key: keep it in settings so updates without one keep working.
+                prefs.edit().putString(KEY_TMDB, BuildConfig.TMDB_KEY).apply()
+                return BuildConfig.TMDB_KEY
+            }
+            return saved.orEmpty().trim()
+        }
     val region: String get() = prefs.getString(KEY_REGION, "GB").orEmpty().trim().uppercase().ifEmpty { "GB" }
     val listenOnOpen: Boolean get() = prefs.getBoolean(KEY_LISTEN, true)
 
