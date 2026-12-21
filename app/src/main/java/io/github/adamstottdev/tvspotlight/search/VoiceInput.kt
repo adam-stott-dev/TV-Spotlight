@@ -1,9 +1,12 @@
 package io.github.adamstottdev.tvspotlight.search
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
@@ -22,14 +25,27 @@ class VoiceInput(
 
     private var recognizer: SpeechRecognizer? = null
 
-    val isAvailable: Boolean get() = SpeechRecognizer.isRecognitionAvailable(context)
+    val isAvailable: Boolean get() = recognizerComponent() != null
+
+    /**
+     * The TV's own speech recogniser. Once TV Spotlight is the assistant, Android makes its
+     * placeholder recogniser the default, so pick another one explicitly.
+     */
+    private fun recognizerComponent(): ComponentName? {
+        val services = context.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+            .filter { it.packageName != context.packageName }
+        val default = Settings.Secure.getString(context.contentResolver, "voice_recognition_service")
+            ?.let(ComponentName::unflattenFromString)
+        return default?.takeIf { it in services } ?: services.firstOrNull()
+    }
 
     var isListening = false
         private set
 
     fun start() {
         stop()
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
+        val r = SpeechRecognizer.createSpeechRecognizer(context, recognizerComponent())
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {

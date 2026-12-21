@@ -106,7 +106,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         // Load the app list in the background so the first search is instant.
         lifecycleScope.launch(Dispatchers.IO) { apps.all() }
 
-        if (savedInstanceState == null) begin()
+        // Start listening once the popup is on screen, so it appears as fast as possible.
+        if (savedInstanceState == null) window.decorView.post { begin() }
     }
 
     override fun onNewIntent(intent: Intent) {
