@@ -2,6 +2,7 @@
 <resources>
     <color name="accent">#FF4FA3FF</color>
     <color name="bar">#F21E2128</color>
+    <color name="window">#FF15171C</color>
     <color name="card">#CC2A2E37</color>
     <color name="card_focused">#FFEDEFF5</color>
     <color name="scrim">#B3000000</color>
@@ -11,7 +12,7 @@
     <style name="Theme.Spotlight" parent="Theme.AppCompat.NoActionBar">
         <item name="colorAccent">@color/accent</item>
         <item name="colorPrimary">@color/bar</item>
-        <item name="android:windowBackground">@color/bar</item>
+        <item name="android:windowBackground">@color/window</item>
     </style>
 
     <!-- See-through, so whatever is playing stays visible behind the popup. -->
