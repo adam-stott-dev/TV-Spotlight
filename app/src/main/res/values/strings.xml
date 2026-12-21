@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TV Spotlight</string>
-    <string name="search_hint">Search apps, films and TV</string>
+    <string name="search_hint">Search apps</string>
     <string name="mic">Voice search</string>
     <string name="settings_title">TV Spotlight settings</string>
 

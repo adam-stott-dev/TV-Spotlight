@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import io.github.adamstottdev.tvspotlight.BuildConfig
 import io.github.adamstottdev.tvspotlight.Prefs
 import io.github.adamstottdev.tvspotlight.R
 import io.github.adamstottdev.tvspotlight.apps.AppIndex
@@ -117,6 +118,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
 
     private fun begin() {
         apps.refresh()
+        input.requestFocus()
         if (prefs.listenOnOpen) startListening() else showKeyboard()
     }
 
@@ -226,7 +228,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         // Apps are local, so show them straight away, keeping film results that still fit.
         val keepTitles = lastTitles.takeIf { lastTitlesQuery.isNotEmpty() && q.startsWith(lastTitlesQuery, true) }
         render(q, keepTitles)
-        if (appsOnly) return
+        if (appsOnly || !BuildConfig.FILMS_AND_TV) return
 
         searchJob = lifecycleScope.launch {
             if (!immediate) delay(TYPING_PAUSE_MS)

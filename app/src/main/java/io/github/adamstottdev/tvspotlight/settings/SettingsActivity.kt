@@ -32,6 +32,10 @@ class SettingsActivity : AppCompatActivity() {
 
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.settings, rootKey)
+            if (!BuildConfig.FILMS_AND_TV) {
+                findPreference<Preference>(Prefs.KEY_TMDB)?.isVisible = false
+                findPreference<Preference>(Prefs.KEY_REGION)?.isVisible = false
+            }
 
             findPreference<EditTextPreference>(Prefs.KEY_TMDB)?.summaryProvider =
                 Preference.SummaryProvider<EditTextPreference> { pref ->

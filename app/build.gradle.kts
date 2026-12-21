@@ -16,6 +16,9 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+
+        // Films and TV (TMDB) stay off while the app search and design are built.
+        buildConfigField("boolean", "FILMS_AND_TV", "false")
     }
 
     signingConfigs {
