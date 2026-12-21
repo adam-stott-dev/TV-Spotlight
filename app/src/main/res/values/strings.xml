@@ -20,6 +20,7 @@
     <string name="open_app">App</string>
     <string name="no_results">Nothing found for \"%1$s\"</string>
     <string name="need_tmdb_key">Add a TMDB key in settings to search films and TV</string>
+    <string name="searching_titles">Searching films and TV…</string>
     <string name="tmdb_offline">Films and TV need the internet</string>
     <string name="update_available">A new version of TV Spotlight is ready. Select to update.</string>
 

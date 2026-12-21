@@ -29,6 +29,7 @@ class ResultsAdapter(
         is Row.App -> R.layout.item_app
         is Row.Media -> R.layout.item_media
         is Row.Note -> R.layout.item_note
+        Row.Loading -> R.layout.item_loading
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -55,6 +56,7 @@ class ResultsAdapter(
                 v.findViewById<TextView>(R.id.providers).text = providerLine(row.result)
                 clickable(v, row)
             }
+            Row.Loading -> Unit
             is Row.Note -> {
                 (v as TextView).text = row.text
                 v.isFocusable = row.action != null

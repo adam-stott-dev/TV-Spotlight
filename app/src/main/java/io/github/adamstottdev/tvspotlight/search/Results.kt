@@ -26,6 +26,8 @@ sealed class Row {
     data class App(val app: InstalledApp, val top: Boolean = false) : Row()
     data class Media(val result: TitleResult, val top: Boolean = false) : Row()
     data class Note(val text: String, val action: NoteAction? = null) : Row()
+    /** Films and TV are still being looked up. */
+    object Loading : Row()
 }
 
 enum class NoteAction { OPEN_SETTINGS, INSTALL_UPDATE, SET_ASSISTANT, HIDE_ASSISTANT_TIP }

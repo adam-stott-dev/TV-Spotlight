@@ -60,6 +60,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     private var lastTitles: List<TitleResult>? = null
     private var lastTitlesQuery = ""
     private var titlesNote: Row.Note? = null
+    private var loadingTitles = false
     /** Set while voice fills the box, so it isn't treated as typing. */
     private var settingFromVoice = false
     /** Set while settings or the update screen is opened from here. */
@@ -237,11 +238,15 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         searchJob?.cancel()
         val q = query.trim()
         if (q.isEmpty()) {
+            loadingTitles = false
             adapter.rows = startRows()
             return
         }
         // Apps are local, so show them straight away, keeping film results that still fit.
         val keepTitles = lastTitles.takeIf { lastTitlesQuery.isNotEmpty() && q.startsWith(lastTitlesQuery, true) }
+        val lookUpTitles = !appsOnly && BuildConfig.FILMS_AND_TV && prefs.tmdbKey.isNotEmpty()
+        // Show a spinner, not "nothing found", until films and TV come back.
+        loadingTitles = lookUpTitles && keepTitles == null
         render(q, keepTitles)
         if (appsOnly || !BuildConfig.FILMS_AND_TV) return
 
@@ -269,6 +274,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
             }
             lastTitles = titles
             lastTitlesQuery = q
+            loadingTitles = false
             render(q, titles)
         }
     }
@@ -299,7 +305,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                 add(Row.Note(getString(R.string.update_available), NoteAction.INSTALL_UPDATE))
             }
         }
-        val rows = ResultsBuilder.build(apps.search(query), titles, notes)
+        val rows = ResultsBuilder.build(apps.search(query), titles, notes) +
+            if (loadingTitles) listOf(Row.Loading) else emptyList()
         adapter.rows = rows.ifEmpty { listOf(Row.Note(getString(R.string.no_results, query))) }
     }
 
@@ -333,7 +340,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                 }
                 null -> Unit
             }
-            is Row.Header -> Unit
+            is Row.Header, Row.Loading -> Unit
         }
     }
 
