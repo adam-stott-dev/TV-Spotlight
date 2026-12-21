@@ -20,7 +20,7 @@ sealed class Row {
     data class Note(val text: String, val action: NoteAction? = null) : Row()
 }
 
-enum class NoteAction { OPEN_SETTINGS, INSTALL_UPDATE }
+enum class NoteAction { OPEN_SETTINGS, INSTALL_UPDATE, SET_ASSISTANT, HIDE_ASSISTANT_TIP }
 
 /** Builds the results page in the order from the design: top result, apps, films and TV. */
 object ResultsBuilder {

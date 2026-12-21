@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import io.github.adamstottdev.tvspotlight.AssistantRole
 import io.github.adamstottdev.tvspotlight.BuildConfig
 import io.github.adamstottdev.tvspotlight.Prefs
 import io.github.adamstottdev.tvspotlight.R
@@ -112,12 +113,12 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         super.onNewIntent(intent)
         // Opened again while already showing: start a fresh search.
         setQuiet("")
-        adapter.rows = emptyList()
         begin()
     }
 
     private fun begin() {
         apps.refresh()
+        adapter.rows = startRows()
         input.requestFocus()
         if (prefs.listenOnOpen) startListening() else showKeyboard()
     }
@@ -126,6 +127,17 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         super.onStart()
         openingOwnScreen = false
         isShowing = true
+        // Back from the assistant picker: drop the tip if it's done.
+        if (input.text.isBlank()) adapter.rows = startRows()
+    }
+
+    /** Shown before anything is searched. */
+    private fun startRows(): List<Row> {
+        if (prefs.hideAssistantTip || AssistantRole.isDefault(this)) return emptyList()
+        return listOf(
+            Row.Note(getString(R.string.assistant_tip), NoteAction.SET_ASSISTANT),
+            Row.Note(getString(R.string.assistant_tip_hide), NoteAction.HIDE_ASSISTANT_TIP),
+        )
     }
 
     override fun onStop() {
@@ -222,7 +234,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         searchJob?.cancel()
         val q = query.trim()
         if (q.isEmpty()) {
-            adapter.rows = emptyList()
+            adapter.rows = startRows()
             return
         }
         // Apps are local, so show them straight away, keeping film results that still fit.
@@ -295,6 +307,19 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                     isShowing = false
                     openingOwnScreen = true
                     if (!AppUpdater.showIfAvailable(this)) AppUpdater.checkNow(this)
+                }
+                NoteAction.SET_ASSISTANT -> {
+                    stopListening()
+                    openingOwnScreen = true
+                    if (!AssistantRole.openPicker(this)) {
+                        openingOwnScreen = false
+                        Toast.makeText(this, R.string.assistant_picker_missing, Toast.LENGTH_LONG).show()
+                    }
+                }
+                NoteAction.HIDE_ASSISTANT_TIP -> {
+                    prefs.hideAssistantTip = true
+                    adapter.rows = startRows()
+                    input.requestFocus()
                 }
                 null -> Unit
             }

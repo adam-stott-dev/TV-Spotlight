@@ -11,9 +11,14 @@ class Prefs(context: Context) {
     val region: String get() = prefs.getString(KEY_REGION, "GB").orEmpty().trim().uppercase().ifEmpty { "GB" }
     val listenOnOpen: Boolean get() = prefs.getBoolean(KEY_LISTEN, true)
 
+    var hideAssistantTip: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_ASSISTANT_TIP, false)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_ASSISTANT_TIP, value).apply()
+
     companion object {
         const val KEY_TMDB = "tmdb_key"
         const val KEY_REGION = "region"
         const val KEY_LISTEN = "listen_on_open"
+        const val KEY_HIDE_ASSISTANT_TIP = "hide_assistant_tip"
     }
 }
