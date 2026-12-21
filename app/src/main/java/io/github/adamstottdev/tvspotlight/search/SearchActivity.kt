@@ -223,6 +223,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         mic.isActivated = false
         status.text = message ?: if (input.text.isEmpty()) getString(R.string.didnt_hear) else ""
         if (input.text.isEmpty()) showKeyboard()
+        // Voice stopped after hearing some words: finish the search with them.
+        else search(input.text.toString(), immediate = true)
     }
 
     private fun setQuiet(text: String) {
