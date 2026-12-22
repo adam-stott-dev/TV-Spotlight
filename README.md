@@ -1,4 +1,10 @@
-# TV Spotlight
+<p align="center">
+  <img src="docs/images/logo.svg" width="128" alt="">
+</p>
+
+<h1 align="center">TV Spotlight</h1>
+
+<p align="center">Voice-first search for Android TV: apps, films and TV in one place.</p>
 
 A search popup for Android TV, a bit like Spotlight on a Mac. It works alongside your
 launcher (such as Projectivy) instead of replacing it.
