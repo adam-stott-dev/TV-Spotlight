@@ -119,7 +119,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         lifecycleScope.launch(Dispatchers.IO) { apps.all() }
 
         // Start listening once the popup is on screen, so it appears as fast as possible.
-        if (savedInstanceState == null) window.decorView.post { begin() }
+        if (savedInstanceState == null) window.decorView.post { begin() } else panel.visibility = View.VISIBLE
     }
 
     override fun onNewIntent(intent: Intent) {
