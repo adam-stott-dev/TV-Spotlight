@@ -163,15 +163,18 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     }
 
     private val connectingTimeout = Runnable { showConnecting(false) }
+    private val showSpinner = Runnable { connecting.visibility = View.VISIBLE }
 
     private fun showConnecting(on: Boolean) {
         panel.removeCallbacks(connectingTimeout)
+        panel.removeCallbacks(showSpinner)
         if (on) {
-            connecting.visibility = View.VISIBLE
+            // Only show the spinner if connecting takes a noticeable time.
+            panel.postDelayed(showSpinner, SPINNER_DELAY_MS)
             panel.visibility = View.INVISIBLE
             // Don't wait for ever if the microphone never reports in.
             panel.postDelayed(connectingTimeout, CONNECT_TIMEOUT_MS)
-        } else if (connecting.visibility == View.VISIBLE) {
+        } else if (panel.visibility != View.VISIBLE) {
             connecting.visibility = View.GONE
             panel.alpha = 0f
             panel.visibility = View.VISIBLE
@@ -495,6 +498,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         private const val REQ_MIC = 1
         private const val TYPING_PAUSE_MS = 400L
         private const val FADE_MS = 200L
+        private const val SPINNER_DELAY_MS = 200L
         private const val BLUR_RADIUS = 40
         private const val CONNECT_TIMEOUT_MS = 5000L
 
