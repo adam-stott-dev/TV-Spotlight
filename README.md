@@ -1,14 +1,32 @@
-# TV Spotlight
+<p align="center">
+  <img src="docs/images/logo.svg" width="128" alt="">
+</p>
+
+<h1 align="center">TV Spotlight</h1>
+
+<p align="center">Voice-first search for Android TV: apps, films and TV in one place.</p>
 
 A search popup for Android TV, a bit like Spotlight on a Mac. It works alongside your
 launcher (such as Projectivy) instead of replacing it.
 
+![Search results for Dune, showing which apps have each film](docs/images/screenshots/results-title.png)
+
 - Opens as a see-through search bar over whatever is on screen.
 - Listens straight away; the keyboard is there as a backup.
 - Finds installed apps, and films and TV from TMDB with where each is streaming.
-- Shows which of your installed apps has each title, and opens it there.
+- Shows which of your installed apps has each title, and opens it there. When a title is
+  on several, it asks which to use.
 - Keeps itself up to date from this repository's releases, using
   [android-app-auto-update](https://github.com/adam-stott-dev/android-app-auto-update).
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![The search bar listening for a voice search](docs/images/screenshots/listening.png) | ![Choosing between Nuvio and Netflix for Dune: Part Two](docs/images/screenshots/pick-app.png) |
+| Listens as soon as it opens | Asks which app when a title is on several |
+| ![BBC iPlayer found as an installed app](docs/images/screenshots/results-apps.png) | ![The list of streaming apps in settings](docs/images/screenshots/streaming-apps.png) |
+| Finds installed apps | Choose your streaming apps and their order |
 
 ## Setting up
 
