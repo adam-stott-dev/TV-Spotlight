@@ -445,14 +445,15 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             return
         }
-        openIn(result, best)
+        // On several of your apps: ask which one.
+        if (result.onYourApps.size > 1) chooseApp(result) else openIn(result, best)
     }
 
-    /** Hold Select: choose which app. */
+    /** Choose which app to watch it in (also on Hold Select). */
     private fun chooseApp(result: TitleResult) {
         val choices = result.onYourApps
         if (choices.size < 2) {
-            openTitle(result)
+            choices.firstOrNull()?.let { openIn(result, it) } ?: openTitle(result)
             return
         }
         AlertDialog.Builder(this)

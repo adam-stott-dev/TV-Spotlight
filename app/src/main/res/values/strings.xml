@@ -42,7 +42,7 @@
 
     <string name="watch_apps">Streaming apps</string>
     <string name="watch_apps_summary">Choose which apps films and TV open in, and their order</string>
-    <string name="watch_apps_help">A title opens in the highest app on this list that has it. Hold Select on a title to pick another app. Select an app below to change it.</string>
+    <string name="watch_apps_help">When a title is on more than one of these apps, you choose which to use, in this order. Select an app below to change it.</string>
     <string name="watch_turn_off">Turn off</string>
     <string name="watch_turn_on">Turn on</string>
     <string name="watch_move_up">Move up</string>
