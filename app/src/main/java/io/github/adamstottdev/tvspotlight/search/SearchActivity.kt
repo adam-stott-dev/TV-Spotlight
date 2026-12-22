@@ -282,7 +282,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     override fun onStopped(message: String?) {
         showConnecting(false)
         mic.isActivated = false
-        status.text = message ?: if (input.text.isEmpty()) getString(R.string.didnt_hear) else ""
+        // Something was typed or heard: no need to say the mic missed it.
+        status.text = if (input.text.isEmpty()) message ?: getString(R.string.didnt_hear) else ""
         if (input.text.isEmpty()) showKeyboard()
         // Voice stopped after hearing some words: finish the search with them.
         else search(input.text.toString(), immediate = true)
