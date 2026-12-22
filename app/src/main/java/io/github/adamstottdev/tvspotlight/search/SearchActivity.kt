@@ -394,8 +394,10 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
                 NoteAction.OPEN_SETTINGS -> openSettings()
                 NoteAction.INSTALL_UPDATE -> {
                     isShowing = false
-                    openingOwnScreen = true
                     if (!AppUpdater.showIfAvailable(this)) AppUpdater.checkNow(this)
+                    // The update screen has its own task: close the popup so it isn't hidden
+                    // behind it when the popup runs as the assistant (see openSettings).
+                    finish()
                 }
                 NoteAction.SET_ASSISTANT -> openAssistantPicker()
                 NoteAction.HIDE_ASSISTANT_TIP -> {
@@ -432,8 +434,15 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     }
 
     private fun openSettings() {
-        openingOwnScreen = true
-        startActivity(Intent(this, SettingsActivity::class.java))
+        // Settings gets its own task and the popup closes. Opened with the mic button, the popup
+        // runs as the TV's assistant, and Android keeps the assistant above every other task, so
+        // screens Settings opens in their own task (the update screen, the installer) would show
+        // up behind it.
+        startActivity(
+            Intent(this, SettingsActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
     }
 
     /** Select: open in the user's top app that has it. */
