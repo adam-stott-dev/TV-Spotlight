@@ -28,6 +28,7 @@ import io.github.adamstottdev.tvspotlight.Prefs
 import io.github.adamstottdev.tvspotlight.R
 import io.github.adamstottdev.tvspotlight.apps.AppIndex
 import io.github.adamstottdev.tvspotlight.apps.InstalledApp
+import io.github.adamstottdev.tvspotlight.justwatch.JustWatchClient
 import io.github.adamstottdev.tvspotlight.launch.TitleLauncher
 import io.github.adamstottdev.tvspotlight.settings.SettingsActivity
 import io.github.adamstottdev.tvspotlight.tmdb.Providers
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The popup: a search bar over whatever is on screen. It listens as soon as it opens,
@@ -471,7 +473,21 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
 
     private fun openIn(result: TitleResult, option: WatchOption) {
         val app = option.app
-        when (TitleLauncher.open(this, app, result.title, option.settings.link)) {
+        val provider = option.provider
+        // A service the user has no link for: ask JustWatch for the app's own link to the title.
+        if (option.settings.link.isBlank() && provider != null && prefs.directLinks) {
+            lifecycleScope.launch {
+                val links = withTimeoutOrNull(LINK_TIMEOUT_MS) { JustWatchClient(prefs.region).links(result.title) }
+                launchIn(result, option, links?.get(provider.id))
+            }
+            return
+        }
+        launchIn(result, option, null)
+    }
+
+    private fun launchIn(result: TitleResult, option: WatchOption, appLink: String?) {
+        val app = option.app
+        when (TitleLauncher.open(this, app, result.title, option.settings.link, appLink)) {
             TitleLauncher.Result.TITLE_LINK, TitleLauncher.Result.SEARCH_LINK, TitleLauncher.Result.SEARCH_INTENT -> finish()
             TitleLauncher.Result.APP_HOME -> {
                 Toast.makeText(this, getString(R.string.search_in_app, result.title.name, app.label), Toast.LENGTH_LONG).show()
@@ -499,6 +515,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         private const val REQ_MIC = 1
         private const val TYPING_PAUSE_MS = 400L
         private const val FADE_MS = 200L
+        private const val LINK_TIMEOUT_MS = 3000L
         private const val SPINNER_DELAY_MS = 200L
         private const val BLUR_RADIUS = 40
         private const val CONNECT_TIMEOUT_MS = 5000L

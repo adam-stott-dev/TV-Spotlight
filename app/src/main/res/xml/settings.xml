@@ -13,6 +13,12 @@
             app:title="@string/watch_apps"
             app:summary="@string/watch_apps_summary" />
 
+        <SwitchPreferenceCompat
+            app:key="direct_links"
+            app:defaultValue="true"
+            app:title="@string/direct_links"
+            app:summary="@string/direct_links_summary" />
+
         <EditTextPreference
             app:key="tmdb_key"
             app:title="@string/tmdb_key"

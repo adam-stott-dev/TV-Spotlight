@@ -36,6 +36,7 @@ class SettingsActivity : AppCompatActivity() {
                 findPreference<Preference>(Prefs.KEY_TMDB)?.isVisible = false
                 findPreference<Preference>(Prefs.KEY_REGION)?.isVisible = false
                 findPreference<Preference>("watch_apps")?.isVisible = false
+                findPreference<Preference>("direct_links")?.isVisible = false
             }
             findPreference<Preference>("watch_apps")?.setOnPreferenceClickListener {
                 startActivity(android.content.Intent(requireContext(), WatchAppsActivity::class.java))
