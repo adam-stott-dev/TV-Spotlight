@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -53,6 +55,9 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     private lateinit var input: EditText
     private lateinit var mic: ImageButton
     private lateinit var status: TextView
+    private lateinit var panel: View
+    private lateinit var connecting: TextView
+    private lateinit var scrim: View
     private lateinit var list: RecyclerView
     private lateinit var adapter: ResultsAdapter
 
@@ -69,6 +74,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_search)
+        blurBehind()
         prefs = Prefs(this)
         apps = AppIndex(applicationContext)
         voice = VoiceInput(this, this)
@@ -76,6 +82,9 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         input = findViewById(R.id.query)
         mic = findViewById(R.id.mic)
         status = findViewById(R.id.status)
+        panel = findViewById(R.id.panel)
+        connecting = findViewById(R.id.connecting)
+        scrim = findViewById(R.id.scrim)
         list = findViewById(R.id.results)
 
         adapter = ResultsAdapter(ImageLoader(lifecycleScope), ::onRowClicked, ::onRowLongClicked)
@@ -124,7 +133,50 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         apps.refresh()
         adapter.rows = startRows()
         input.requestFocus()
-        if (prefs.listenOnOpen) startListening() else showKeyboard()
+        fadeIn()
+        if (prefs.listenOnOpen) {
+            // Only "Connecting…" until the microphone is ready, then the search bar.
+            showConnecting(true)
+            startListening()
+        } else {
+            showConnecting(false)
+            showKeyboard()
+        }
+    }
+
+    /**
+     * Blur what's playing behind the popup. Android only allows this from Android 12, and only
+     * where the device turns it on, so on the Shield (Android 11) the background is just darkened.
+     */
+    private fun blurBehind() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!windowManager.isCrossWindowBlurEnabled) return
+        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.apply { blurBehindRadius = BLUR_RADIUS }
+    }
+
+    /** Fade in the darkened background over whatever is playing. */
+    private fun fadeIn() {
+        scrim.animate().cancel()
+        scrim.alpha = 0f
+        scrim.animate().alpha(1f).setDuration(FADE_MS).start()
+    }
+
+    private val connectingTimeout = Runnable { showConnecting(false) }
+
+    private fun showConnecting(on: Boolean) {
+        panel.removeCallbacks(connectingTimeout)
+        if (on) {
+            connecting.visibility = View.VISIBLE
+            panel.visibility = View.INVISIBLE
+            // Don't wait for ever if the microphone never reports in.
+            panel.postDelayed(connectingTimeout, CONNECT_TIMEOUT_MS)
+        } else if (connecting.visibility == View.VISIBLE) {
+            connecting.visibility = View.GONE
+            panel.alpha = 0f
+            panel.visibility = View.VISIBLE
+            panel.animate().alpha(1f).setDuration(FADE_MS).start()
+        }
     }
 
     override fun onStart() {
@@ -175,6 +227,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
             return
         }
         if (!voice.isAvailable) {
+            showConnecting(false)
             status.text = getString(R.string.voice_unavailable)
             showKeyboard()
             return
@@ -197,21 +250,25 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             startListening()
         } else {
+            showConnecting(false)
             status.text = getString(R.string.mic_denied)
             showKeyboard()
         }
     }
 
     override fun onListening() {
+        showConnecting(false)
         status.text = getString(R.string.listening)
     }
 
     override fun onPartial(text: String) {
+        showConnecting(false)
         setQuiet(text)
         search(text, immediate = false, appsOnly = true)
     }
 
     override fun onFinal(text: String) {
+        showConnecting(false)
         mic.isActivated = false
         status.text = ""
         setQuiet(text)
@@ -220,6 +277,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     }
 
     override fun onStopped(message: String?) {
+        showConnecting(false)
         mic.isActivated = false
         status.text = message ?: if (input.text.isEmpty()) getString(R.string.didnt_hear) else ""
         if (input.text.isEmpty()) showKeyboard()
@@ -436,6 +494,9 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     companion object {
         private const val REQ_MIC = 1
         private const val TYPING_PAUSE_MS = 400L
+        private const val FADE_MS = 200L
+        private const val BLUR_RADIUS = 40
+        private const val CONNECT_TIMEOUT_MS = 5000L
 
         /** True while the popup is on screen, so update prompts wait. */
         @Volatile

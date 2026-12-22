@@ -5,7 +5,7 @@
     <string name="mic">Voice search</string>
     <string name="settings_title">TV Spotlight settings</string>
 
-    <string name="starting_mic">Starting the microphone…</string>
+    <string name="starting_mic">Connecting…</string>
     <string name="listening">Listening…</string>
     <string name="didnt_hear">Didn\'t catch that. Press the mic to try again, or type.</string>
     <string name="voice_unavailable">Voice search isn\'t available on this device. Type instead.</string>
