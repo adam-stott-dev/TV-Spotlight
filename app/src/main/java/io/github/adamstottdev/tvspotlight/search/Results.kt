@@ -26,8 +26,8 @@ data class TitleResult(
 
 sealed class Row {
     data class Header(val text: String) : Row()
-    data class App(val app: InstalledApp, val top: Boolean = false) : Row()
-    data class Media(val result: TitleResult, val top: Boolean = false) : Row()
+    data class App(val app: InstalledApp) : Row()
+    data class Media(val result: TitleResult) : Row()
     data class Note(val text: String, val action: NoteAction? = null) : Row()
     /** Films and TV are still being looked up. */
     object Loading : Row()
@@ -42,41 +42,22 @@ sealed class Row {
 
 enum class NoteAction { OPEN_SETTINGS, INSTALL_UPDATE, SET_ASSISTANT, HIDE_ASSISTANT_TIP }
 
-/** Builds the results page in the order from the design: top result, apps, films and TV. */
+/** Builds the results page: matching apps, then films and TV in TMDB's order. */
 object ResultsBuilder {
-
-    /** An app wins the top spot when its name matches this well ("netflix", "iplayer"). */
-    private const val STRONG_APP_MATCH = 65
 
     fun build(
         apps: List<Pair<InstalledApp, Int>>,
         titles: List<TitleResult>?,
         notes: List<Row.Note>,
-    ): List<Row> {
-        val rows = ArrayList<Row>()
-        val bestApp = apps.firstOrNull()
-        val bestTitle = titles?.firstOrNull()
-        val topIsApp = bestApp != null && (bestApp.second >= STRONG_APP_MATCH || bestTitle == null)
-        val topIsTitle = !topIsApp && bestTitle != null
-
-        if (topIsApp || topIsTitle) {
-            rows += Row.Header("Top result")
-            rows += if (topIsApp) Row.App(bestApp!!.first, top = true) else Row.Media(bestTitle!!, top = true)
+    ): List<Row> = buildList {
+        if (apps.isNotEmpty()) {
+            add(Row.Header("Apps"))
+            apps.forEach { add(Row.App(it.first)) }
         }
-
-        val otherApps = apps.drop(if (topIsApp) 1 else 0)
-        if (otherApps.isNotEmpty()) {
-            rows += Row.Header("Apps")
-            otherApps.forEach { rows += Row.App(it.first) }
+        if (!titles.isNullOrEmpty()) {
+            add(Row.Header("Films and TV"))
+            titles.forEach { add(Row.Media(it)) }
         }
-
-        val otherTitles = titles.orEmpty().drop(if (topIsTitle) 1 else 0)
-        if (otherTitles.isNotEmpty()) {
-            rows += Row.Header("Films and TV")
-            otherTitles.forEach { rows += Row.Media(it) }
-        }
-
-        rows += notes
-        return rows
+        addAll(notes)
     }
 }

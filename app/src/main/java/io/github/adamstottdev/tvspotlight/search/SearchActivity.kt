@@ -79,7 +79,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     private var titlesNote: Row.Note? = null
     private var loadingTitles = false
     /**
-     * Highlight the top result whenever results change, so OK opens it. On after a spoken search
+     * Highlight the first result whenever results change, so OK opens it. On after a spoken search
      * or pressing Search on the keyboard; off once the user types or moves the highlight.
      */
     private var keepTopFocused = false
@@ -526,7 +526,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         val focused = list.focusedChild?.let(list::getChildAdapterPosition) ?: RecyclerView.NO_POSITION
         val focusedRow = adapter.rows.getOrNull(focused)
         adapter.rows = rows.ifEmpty { listOf(Row.Note(getString(R.string.no_results, shownQuery))) }
-        // Films and TV can arrive after the apps and change the top result: keep it highlighted.
+        // Films and TV can arrive after the apps and change the first result: keep it highlighted.
         if (keepTopFocused) focusFirstResult()
         // Nobody is moving through the list, so show it from the top.
         else if (focusedRow == null) list.scrollToPosition(0)
