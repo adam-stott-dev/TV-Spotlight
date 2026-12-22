@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import io.github.adamstottdev.tvspotlight.R
 import io.github.adamstottdev.tvspotlight.tmdb.MediaType
@@ -16,10 +17,17 @@ class ResultsAdapter(
     private val onLongClick: (Row) -> Unit = {},
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
+    /** Only rows that changed are redrawn, so the highlight and posters stay where they are. */
     var rows: List<Row> = emptyList()
         set(value) {
+            val old = field
             field = value
-            notifyDataSetChanged()
+            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize() = old.size
+                override fun getNewListSize() = value.size
+                override fun areItemsTheSame(o: Int, n: Int) = old[o].isSameAs(value[n])
+                override fun areContentsTheSame(o: Int, n: Int) = old[o] == value[n]
+            }).dispatchUpdatesTo(this)
         }
 
     override fun getItemCount() = rows.size
@@ -53,7 +61,8 @@ class ResultsAdapter(
                 v.findViewById<TextView>(R.id.label).text = t.name
                 val kind = if (t.type == MediaType.MOVIE) "Film" else "TV"
                 v.findViewById<TextView>(R.id.detail).text = listOfNotNull(kind, t.year).joinToString(" · ")
-                v.findViewById<TextView>(R.id.providers).text = providerLine(row.result)
+                v.findViewById<TextView>(R.id.providers).text =
+                    if (row.result.checking) v.context.getString(R.string.checking_where) else providerLine(row.result)
                 clickable(v, row)
             }
             Row.Loading -> Unit

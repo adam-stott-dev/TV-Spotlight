@@ -19,7 +19,10 @@ data class TitleResult(
     val onYourApps: List<WatchOption>,
     /** Services that have it but aren't installed. */
     val elsewhere: List<WatchProvider>,
-)
+) {
+    /** Where to watch it is still being looked up. */
+    val checking: Boolean get() = title.providers == null
+}
 
 sealed class Row {
     data class Header(val text: String) : Row()
@@ -28,6 +31,13 @@ sealed class Row {
     data class Note(val text: String, val action: NoteAction? = null) : Row()
     /** Films and TV are still being looked up. */
     object Loading : Row()
+
+    /** The same thing in the list, even if its details have changed. */
+    fun isSameAs(other: Row): Boolean = when {
+        this is App && other is App -> app.packageName == other.app.packageName
+        this is Media && other is Media -> result.title.isSameAs(other.result.title)
+        else -> this == other
+    }
 }
 
 enum class NoteAction { OPEN_SETTINGS, INSTALL_UPDATE, SET_ASSISTANT, HIDE_ASSISTANT_TIP }

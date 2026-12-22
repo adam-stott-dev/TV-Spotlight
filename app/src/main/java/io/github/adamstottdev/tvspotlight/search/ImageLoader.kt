@@ -16,12 +16,19 @@ class ImageLoader(private val scope: CoroutineScope) {
     private val cache = LruCache<String, Bitmap>(80)
 
     fun load(url: String?, into: ImageView) {
+        // Already showing, or on its way: the row was only updated.
+        if (url != null && into.tag == url) return
         into.tag = url
         into.setImageDrawable(null)
         if (url == null) return
         cache.get(url)?.let { into.setImageBitmap(it); return }
         scope.launch {
-            val bitmap = withContext(Dispatchers.IO) { fetch(url) } ?: return@launch
+            val bitmap = withContext(Dispatchers.IO) { fetch(url) }
+            if (bitmap == null) {
+                // Try again next time the row is shown.
+                if (into.tag == url) into.tag = null
+                return@launch
+            }
             cache.put(url, bitmap)
             if (into.tag == url) into.setImageBitmap(bitmap)
         }
