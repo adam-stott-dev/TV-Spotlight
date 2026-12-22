@@ -42,8 +42,6 @@
 
     <string name="watch_apps">Streaming apps</string>
     <string name="watch_apps_summary">Choose which apps films and TV open in, and their order</string>
-    <string name="direct_links">Open titles directly</string>
-    <string name="direct_links_summary">Go straight to the title\'s page in Prime Video, iPlayer and other apps, using links from JustWatch. When off, the app\'s search opens instead.</string>
     <string name="watch_apps_help">When a title is on more than one of these apps, you choose which to use, in this order. Select an app below to change it.</string>
     <string name="watch_turn_off">Turn off</string>
     <string name="watch_turn_on">Turn on</string>

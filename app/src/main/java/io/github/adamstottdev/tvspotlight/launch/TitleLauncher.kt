@@ -12,7 +12,6 @@ import io.github.adamstottdev.tvspotlight.tmdb.Title
 /**
  * Opens a film or show in a streaming app, as close to the title as the app allows:
  * 1. the app's link for the title, where the user's settings have one (Nuvio: TMDB links),
- *    or else the app's own link for it from JustWatch (Prime Video, iPlayer, Netflix and others),
  * 2. the app's own search page for the title, through a web link it handles,
  * 3. Android's standard search intent, which some TV apps accept,
  * 4. the app's home screen.
@@ -28,48 +27,15 @@ object TitleLauncher {
     )
 
     /** Opens [title] in [app], through [link] (see WatchApp.link) when there is one. */
-    fun open(context: Context, app: InstalledApp, title: Title, link: String, appLink: String? = null): Result {
+    fun open(context: Context, app: InstalledApp, title: Title, link: String): Result {
         if (link.isNotBlank()) {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(expand(link, title)))
                 .setPackage(app.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (start(context, intent)) return Result.TITLE_LINK
         }
-        appLink?.let { appIntent(context, it, app) }?.let { if (start(context, it)) return Result.TITLE_LINK }
         return open(context, app, title.name)
     }
-
-    /**
-     * Turns an Android link from JustWatch ("intent://...#Intent;...;end" or a plain URL) into a
-     * plain view of that address, sent only to [app], or null if [app] doesn't handle it.
-     * Nothing else from the link is kept, so a bad link can't open anything else.
-     */
-    private fun appIntent(context: Context, link: String, app: InstalledApp): Intent? {
-        var linkPackage: String? = null
-        val data = try {
-            if (link.startsWith("intent:")) {
-                Intent.parseUri(link, Intent.URI_INTENT_SCHEME).also { linkPackage = it.`package` }.data
-            } else {
-                Uri.parse(link)
-            }
-        } catch (e: Exception) {
-            null
-        } ?: return null
-        if (data.scheme.isNullOrEmpty()) return null
-        // The chosen app first; then the build the link names, if that's installed too
-        // (the Shield has two Prime Video apps and only one of them takes links).
-        val packages = listOfNotNull(app.packageName, linkPackage?.takeIf { sameService(it, app.packageName) })
-        for (pkg in packages) {
-            val intent = Intent(Intent.ACTION_VIEW, data)
-                .setPackage(pkg)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent.resolveActivity(context.packageManager) != null) return intent
-        }
-        return null
-    }
-
-    /** Two builds of the same app, such as com.amazon.amazonvideo.livingroom(.nvidia). */
-    private fun sameService(a: String, b: String) = a.startsWith(b) || b.startsWith(a)
 
     fun expand(link: String, title: Title): String = link
         .replace("{tmdb_id}", title.id.toString())
