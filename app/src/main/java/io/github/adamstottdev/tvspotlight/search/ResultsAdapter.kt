@@ -72,13 +72,9 @@ class ResultsAdapter(
     }
 
     private fun providerLine(r: TitleResult): String {
-        val services = r.onYourApps.filter { it.provider != null }
-            .map { o -> o.app.label + suffix(o.provider!!.kind) }.distinct()
-        val anything = r.onYourApps.filter { it.provider == null }.map { it.app.label }
-        if (services.isNotEmpty() || anything.isNotEmpty()) {
-            val on = if (services.isNotEmpty()) "On " + services.joinToString(", ") else "Not streaming on your apps"
-            return if (anything.isEmpty()) on else on + "  ·  " + anything.joinToString(", ")
-        }
+        // Every app you can watch it in, services and "every title" apps alike, in your order.
+        val yours = r.onYourApps.map { o -> o.app.label + (o.provider?.let { suffix(it.kind) } ?: "") }.distinct()
+        if (yours.isNotEmpty()) return "On " + yours.joinToString(", ")
         if (r.elsewhere.isNotEmpty()) {
             return "Not on your apps. On " + r.elsewhere.take(3).joinToString(", ") { it.name + suffix(it.kind) }
         }
