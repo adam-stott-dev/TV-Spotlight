@@ -1,11 +1,13 @@
 package io.github.adamstottdev.tvspotlight.assistant
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
+import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import io.github.adamstottdev.tvspotlight.search.SearchActivity
@@ -36,14 +38,54 @@ class SpotlightSession(context: Context) : VoiceInteractionSession(context) {
 }
 
 /**
- * Android requires an assistant to name a speech recogniser. TV Spotlight uses the TV's own
- * (Google's) for listening, so this one only reports that it can't help.
+ * Android requires an assistant to name a speech recogniser, and makes it the TV's default
+ * whenever TV Spotlight is installed or updated. So that voice search keeps working in other
+ * apps, this one passes every request on to the TV's own recogniser (Google's).
  */
 class SpotlightRecognitionService : RecognitionService() {
+
+    private var inner: SpeechRecognizer? = null
+
     override fun onStartListening(recognizerIntent: Intent?, listener: Callback?) {
-        listener?.error(SpeechRecognizer.ERROR_CLIENT)
+        listener ?: return
+        val target = otherRecognizer()
+        if (target == null) {
+            listener.error(SpeechRecognizer.ERROR_CLIENT)
+            return
+        }
+        inner?.destroy()
+        val r = SpeechRecognizer.createSpeechRecognizer(this, target)
+        inner = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = listener.readyForSpeech(params ?: Bundle())
+            override fun onBeginningOfSpeech() = listener.beginningOfSpeech()
+            override fun onRmsChanged(rmsdB: Float) = listener.rmsChanged(rmsdB)
+            override fun onBufferReceived(buffer: ByteArray?) { buffer?.let(listener::bufferReceived) }
+            override fun onEndOfSpeech() = listener.endOfSpeech()
+            override fun onError(error: Int) = listener.error(error)
+            override fun onResults(results: Bundle?) = listener.results(results ?: Bundle())
+            override fun onPartialResults(partialResults: Bundle?) = listener.partialResults(partialResults ?: Bundle())
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        r.startListening(recognizerIntent ?: Intent())
     }
 
-    override fun onCancel(listener: Callback?) {}
-    override fun onStopListening(listener: Callback?) {}
+    override fun onStopListening(listener: Callback?) {
+        inner?.stopListening()
+    }
+
+    override fun onCancel(listener: Callback?) {
+        inner?.cancel()
+    }
+
+    override fun onDestroy() {
+        inner?.destroy()
+        inner = null
+        super.onDestroy()
+    }
+
+    private fun otherRecognizer(): ComponentName? =
+        packageManager.queryIntentServices(Intent(SERVICE_INTERFACE), 0)
+            .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+            .firstOrNull { it.packageName != packageName }
 }
