@@ -66,6 +66,11 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     private var lastTitlesQuery = ""
     private var titlesNote: Row.Note? = null
     private var loadingTitles = false
+    /**
+     * Highlight the top result whenever results change, so OK opens it. On after a spoken search
+     * or pressing Search on the keyboard; off once the user types or moves the highlight.
+     */
+    private var keepTopFocused = false
     /** Set while voice fills the box, so it isn't treated as typing. */
     private var settingFromVoice = false
     /** Set while settings or the update screen is opened from here. */
@@ -98,6 +103,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         input.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) {
                 if (!settingFromVoice) {
+                    // Still typing: leave the focus in the search box.
+                    keepTopFocused = false
                     if (voice.isListening) stopListening()
                     search(s?.toString().orEmpty(), immediate = false)
                 }
@@ -108,9 +115,9 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         })
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                search(input.text.toString(), immediate = true)
                 hideKeyboard()
-                focusFirstResult()
+                keepTopFocused = true
+                search(input.text.toString(), immediate = true)
                 true
             } else false
         }
@@ -130,6 +137,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     }
 
     private fun begin() {
+        keepTopFocused = false
         apps.refresh()
         adapter.rows = startRows()
         input.requestFocus()
@@ -213,6 +221,11 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         super.onDestroy()
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in MOVE_KEYS) keepTopFocused = false
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // The search key, or a long press on the mic, while open: listen again.
         if (keyCode == KeyEvent.KEYCODE_SEARCH || keyCode == KeyEvent.KEYCODE_VOICE_ASSIST) {
@@ -225,6 +238,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     // --- Voice -------------------------------------------------------------------------------
 
     private fun startListening() {
+        keepTopFocused = false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
             return
@@ -275,8 +289,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         mic.isActivated = false
         status.text = ""
         setQuiet(text)
+        keepTopFocused = true
         search(text, immediate = true)
-        focusFirstResult()
     }
 
     override fun onStopped(message: String?) {
@@ -286,7 +300,10 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         status.text = if (input.text.isEmpty()) message ?: getString(R.string.didnt_hear) else ""
         if (input.text.isEmpty()) showKeyboard()
         // Voice stopped after hearing some words: finish the search with them.
-        else search(input.text.toString(), immediate = true)
+        else {
+            keepTopFocused = true
+            search(input.text.toString(), immediate = true)
+        }
     }
 
     private fun setQuiet(text: String) {
@@ -373,6 +390,8 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         val rows = ResultsBuilder.build(apps.search(query), titles, notes) +
             if (loadingTitles) listOf(Row.Loading) else emptyList()
         adapter.rows = rows.ifEmpty { listOf(Row.Note(getString(R.string.no_results, query))) }
+        // Films and TV can arrive after the apps and change the top result: keep it highlighted.
+        if (keepTopFocused) focusFirstResult()
     }
 
     private fun focusFirstResult() {
@@ -500,6 +519,10 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
         private const val REQ_MIC = 1
         private const val TYPING_PAUSE_MS = 400L
         private const val FADE_MS = 200L
+        private val MOVE_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        )
         private const val SPINNER_DELAY_MS = 200L
         private const val BLUR_RADIUS = 40
         private const val CONNECT_TIMEOUT_MS = 5000L
