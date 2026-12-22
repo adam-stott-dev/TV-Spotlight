@@ -1,5 +1,6 @@
 name: Android
 
+# Pull requests: test and build. Merges to main (or a manual run on main): also publish a release.
 on:
   pull_request:
   push:
@@ -7,68 +8,85 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push replaces a pull request build, but never interrupts a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - name: Load signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            # Strip anything that isn't base64 (Windows line endings, a byte-order mark, spaces).
+            printf '%s' "$KEYSTORE_BASE64" | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "::error::Releases need the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets. Without the same key every time, updates cannot install over each other."
+            exit 1
+          else
+            echo "::warning::Signing secrets are not all set; this APK is signed with a temporary debug key."
+          fi
+
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Load signing key
-        id: signing
+      - name: Test and build APK
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            # Strip anything that isn't base64 (Windows line endings, a byte-order mark, spaces).
-            printf '%s' "$KEYSTORE_BASE64" | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "Keystore: $(stat -c %s "$RUNNER_TEMP/release.jks") bytes"
-            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::No signing key in repository secrets; the APK is signed with a temporary debug key."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build APK
-        env:
+          BUILD_NUMBER: ${{ github.run_number }}
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "tv-spotlight-0.1.${BUILD_NUMBER}.apk"
+          sh ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "tv-spotlight-$VERSION.apk"
 
-      - uses: actions/upload-artifact@v4
+      - name: Check APK signature
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "tv-spotlight-$VERSION.apk"
+
+      - uses: actions/upload-artifact@v7
         with:
-          name: tv-spotlight-0.1.${{ github.run_number }}
+          name: tv-spotlight-apk
           path: tv-spotlight-*.apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tv-spotlight-apk
 
       - name: Publish release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
-            echo "::error::Add the signing secrets before releasing, otherwise updates cannot install over each other."
-            exit 1
-          fi
-          gh release create "v0.1.${BUILD_NUMBER}" tv-spotlight-*.apk \
-            --title "v0.1.${BUILD_NUMBER}" \
+          gh release create "v$VERSION" "tv-spotlight-$VERSION.apk" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
             --generate-notes

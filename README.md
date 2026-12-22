@@ -30,8 +30,13 @@ standard search intent), and otherwise the app's home screen.
 ## Releases
 
 Every merge to `main` builds a signed APK and publishes it as a GitHub release, numbered
-`0.1.<run number>`. The workflow needs these repository secrets, the same key every time:
+`0.1.<run number>`. The workflow needs these
+repository secrets, the same key every time:
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+`TMDB_KEY` is optional and builds a TMDB key into the APK, where anyone with the file can read it.
+
+Pull requests run the same tests and build, and keep the APK as a download on the workflow run.
+To publish again without a merge, run the Android workflow by hand on `main`.
 
 ## Credits
 
