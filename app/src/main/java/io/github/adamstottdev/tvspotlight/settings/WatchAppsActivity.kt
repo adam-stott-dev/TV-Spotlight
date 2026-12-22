@@ -17,6 +17,7 @@ import io.github.adamstottdev.tvspotlight.apps.InstalledApp
 import io.github.adamstottdev.tvspotlight.watch.KnownApps
 import io.github.adamstottdev.tvspotlight.watch.WatchApp
 import io.github.adamstottdev.tvspotlight.watch.WatchAppStore
+import kotlinx.coroutines.runBlocking
 
 /**
  * The apps films and TV open in. Top of the list is tried first. Select an app to turn it
@@ -34,7 +35,7 @@ class WatchAppsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_watch_apps)
         store = WatchAppStore(this)
-        installed = AppIndex(applicationContext).all()
+        installed = runBlocking { AppIndex.refresh(applicationContext) }
         apps = store.load(installed).toMutableList()
         list = findViewById(R.id.list)
         list.layoutManager = LinearLayoutManager(this)

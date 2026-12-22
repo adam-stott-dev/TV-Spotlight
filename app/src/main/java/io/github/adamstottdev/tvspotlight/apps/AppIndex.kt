@@ -5,6 +5,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import io.github.adamstottdev.tvspotlight.search.Matcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 data class InstalledApp(
     val packageName: String,
@@ -13,35 +18,58 @@ data class InstalledApp(
     val icon: Drawable?,
 )
 
-/** The apps that show on the TV's home screen, plus phone apps if there are no TV ones. */
-class AppIndex(private val context: Context) {
+/**
+ * The apps that show on the TV's home screen, plus phone apps if there are no TV ones.
+ * Kept for as long as the app is running, because reading every name and picture is slow.
+ */
+object AppIndex {
 
+    /** What an app looked like when it was read. It changes when the app is updated. */
+    private data class Key(val activity: String, val apk: String?, val locale: Locale)
+
+    private class Entry(val key: Key, val app: InstalledApp)
+
+    private val lock = Mutex()
+    private var entries: Map<String, Entry> = emptyMap()
+
+    /** The list as last read, or null if it hasn't been read yet. */
     @Volatile
-    private var cache: List<InstalledApp>? = null
+    var loaded: List<InstalledApp>? = null
+        private set
 
-    fun all(): List<InstalledApp> = cache ?: load().also { cache = it }
-
-    fun refresh() {
-        cache = null
+    /** The apps, waiting for them to be read if necessary. */
+    suspend fun all(context: Context): List<InstalledApp> = withContext(Dispatchers.IO) {
+        lock.withLock { loaded ?: read(context.applicationContext) }
     }
 
-    fun find(packageName: String): InstalledApp? = all().firstOrNull { it.packageName == packageName }
+    /** Picks up apps installed, updated or removed since the last read. Quick if none were. */
+    suspend fun refresh(context: Context): List<InstalledApp> = withContext(Dispatchers.IO) {
+        lock.withLock { read(context.applicationContext) }
+    }
 
-    /** Matching apps with their scores, best first. */
-    fun search(query: String, limit: Int = 12): List<Pair<InstalledApp, Int>> =
-        all().map { it to Matcher.score(query, it.label) }
+    /** Apps in [apps] that match, with their scores, best first. */
+    fun search(apps: List<InstalledApp>, query: String, limit: Int = 12): List<Pair<InstalledApp, Int>> =
+        apps.map { it to Matcher.score(query, it.label) }
             .filter { it.second > 0 }
             .sortedWith(compareByDescending<Pair<InstalledApp, Int>> { it.second }.thenBy { it.first.label.length })
             .take(limit)
 
-    private fun load(): List<InstalledApp> {
+    /** Only reads names and pictures of apps that are new or changed. */
+    private fun read(context: Context): List<InstalledApp> {
         val pm = context.packageManager
-        val byPackage = LinkedHashMap<String, InstalledApp>()
+        val locale = context.resources.configuration.locales[0]
+        val byPackage = LinkedHashMap<String, Entry>()
         for (category in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
             val query = Intent(Intent.ACTION_MAIN).addCategory(category)
             for (info in pm.queryIntentActivities(query, PackageManager.MATCH_ALL)) {
                 val pkg = info.activityInfo.packageName
                 if (pkg == context.packageName || byPackage.containsKey(pkg)) continue
+                val key = Key(info.activityInfo.name, info.activityInfo.applicationInfo.sourceDir, locale)
+                val known = entries[pkg]
+                if (known?.key == key) {
+                    byPackage[pkg] = known
+                    continue
+                }
                 val launch = Intent(Intent.ACTION_MAIN)
                     .addCategory(category)
                     .setClassName(pkg, info.activityInfo.name)
@@ -49,9 +77,10 @@ class AppIndex(private val context: Context) {
                 val icon = runCatching {
                     info.activityInfo.loadBanner(pm) ?: info.loadIcon(pm)
                 }.getOrNull()
-                byPackage[pkg] = InstalledApp(pkg, info.loadLabel(pm).toString(), launch, icon)
+                byPackage[pkg] = Entry(key, InstalledApp(pkg, info.loadLabel(pm).toString(), launch, icon))
             }
         }
-        return byPackage.values.sortedBy { it.label.lowercase() }
+        entries = byPackage
+        return byPackage.values.map { it.app }.sortedBy { it.label.lowercase() }.also { loaded = it }
     }
 }

@@ -1,9 +1,6 @@
 package io.github.adamstottdev.tvspotlight.tmdb
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -24,8 +21,11 @@ data class Title(
     val year: String?,
     val posterUrl: String?,
     val popularity: Double,
-    val providers: List<WatchProvider> = emptyList(),
-)
+    /** Where it's available, or null until that has been looked up. */
+    val providers: List<WatchProvider>? = null,
+) {
+    fun isSameAs(other: Title) = id == other.id && type == other.type
+}
 
 class TmdbException(message: String) : Exception(message)
 
@@ -35,22 +35,20 @@ class TmdbException(message: String) : Exception(message)
  */
 class TmdbClient(private val key: String, private val region: String = "GB") {
 
+    /** Matching titles, without where to watch them: that takes a request each, see [providers]. */
     suspend fun search(query: String, limit: Int = 8): List<Title> = withContext(Dispatchers.IO) {
         val json = get(
             "search/multi",
             mapOf("query" to query, "include_adult" to "false", "language" to "en-GB", "region" to region),
         )
         val results = json.optJSONArray("results") ?: return@withContext emptyList()
-        val titles = (0 until results.length()).mapNotNull { parseTitle(results.getJSONObject(it)) }.take(limit)
-        coroutineScope {
-            titles.map { title -> async { title.copy(providers = runCatching { providers(title) }.getOrDefault(emptyList())) } }
-                .awaitAll()
-        }
+        (0 until results.length()).mapNotNull { parseTitle(results.getJSONObject(it)) }.take(limit)
     }
 
-    private fun providers(title: Title): List<WatchProvider> {
+    /** Where a title is available. */
+    suspend fun providers(title: Title): List<WatchProvider> = withContext(Dispatchers.IO) {
         val json = get("${title.type.path}/${title.id}/watch/providers", emptyMap())
-        val local = json.optJSONObject("results")?.optJSONObject(region) ?: return emptyList()
+        val local = json.optJSONObject("results")?.optJSONObject(region) ?: return@withContext emptyList()
         val kinds = listOf(
             "flatrate" to WatchProvider.Kind.STREAM,
             "free" to WatchProvider.Kind.FREE,
@@ -68,7 +66,7 @@ class TmdbClient(private val key: String, private val region: String = "GB") {
                 if (seen.add(id)) out += WatchProvider(id, p.optString("provider_name"), kind)
             }
         }
-        return out
+        out
     }
 
     private fun parseTitle(o: JSONObject): Title? {
