@@ -56,7 +56,7 @@ class SearchActivity : AppCompatActivity(), VoiceInput.Listener {
     private lateinit var mic: ImageButton
     private lateinit var status: TextView
     private lateinit var panel: View
-    private lateinit var connecting: TextView
+    private lateinit var connecting: View
     private lateinit var scrim: View
     private lateinit var list: RecyclerView
     private lateinit var adapter: ResultsAdapter

@@ -12,21 +12,13 @@
         android:focusable="false" />
 
     <!-- Shown alone while the microphone connects; the search bar appears once it's listening. -->
-    <TextView
+    <ProgressBar
         android:id="@+id/connecting"
-        android:layout_width="wrap_content"
-        android:layout_height="64dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="40dp"
-        android:background="@drawable/bg_bar"
-        android:drawableStart="@drawable/ic_mic"
-        android:drawablePadding="16dp"
-        android:gravity="center_vertical"
-        android:paddingStart="24dp"
-        android:paddingEnd="32dp"
-        android:text="@string/starting_mic"
-        android:textColor="@color/text_primary"
-        android:textSize="24sp"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateTint="@color/text_primary"
         android:visibility="gone" />
 
     <LinearLayout
